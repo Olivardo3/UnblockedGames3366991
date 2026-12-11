@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: "Outfit", system-ui, sans-serif;
+    --font-body: "Plus Jakarta Sans", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", monospace;
+    --bg-canvas: #0f1115;
+    --bg-surface: #171a21;
+    --bg-surface-hover: #1e222c;
+    --border-subtle: #252b37;
+    --accent: #f97316;
+    --accent-hover: #fb923c;
+  }
+
+  html {
+    font-family: var(--font-body);
+    background-color: var(--bg-canvas);
+    color: #f4f5f7;
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono-tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.headline-balance {
+  text-wrap: balance;
+}
+
+.game-card {
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms ease, background-color 160ms ease;
+}
+
+.game-card:hover {
+  transform: translateY(-2px);
+}
+
+.game-iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  background: #0f1115;
+}
+
+.stage-container:fullscreen {
+  background: #0f1115;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+}
+
+.stage-container:fullscreen .iframe-frame {
+  flex: 1;
+  height: 100%;
+  aspect-ratio: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-card {
+    transition: none;
+  }
+  .game-card:hover {
+    transform: none;
+  }
+}

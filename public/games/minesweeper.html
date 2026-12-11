@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Minesweeper</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0f1115;
+      color: #f4f5f7;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 12px;
+      user-select: none;
+    }
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      width: min(94vw, 480px);
+      margin-bottom: 12px;
+      font-size: 13px;
+      color: #94a3b8;
+      font-variant-numeric: tabular-nums;
+    }
+    .bar strong { color: #f4f5f7; }
+    .controls { display: flex; gap: 6px; }
+    button {
+      background: #222733;
+      color: #f4f5f7;
+      border: 1px solid #323949;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #2d3444; }
+    button.active { background: #f97316; color: #0f1115; border-color: #f97316; }
+    .grid {
+      display: grid;
+      gap: 3px;
+      background: #171a21;
+      border: 1px solid #262c38;
+      border-radius: 10px;
+      padding: 8px;
+    }
+    .cell {
+      width: 34px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 5px;
+      font-weight: 700;
+      font-size: 14px;
+      background: #272d3a;
+      cursor: pointer;
+      border: none;
+      color: #f4f5f7;
+      padding: 0;
+    }
+    .cell:hover:not(.open) { background: #333b4d; }
+    .cell.open { background: #14171d; cursor: default; }
+    .cell.flag { color: #f97316; }
+    .cell.mine { background: #991b1b; color: #ffffff; }
+    .n1 { color: #38bdf8; }
+    .n2 { color: #34d399; }
+    .n3 { color: #fb923c; }
+    .n4 { color: #a78bfa; }
+    .n5 { color: #f87171; }
+    .n6 { color: #2dd4bf; }
+    .status {
+      margin-top: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      min-height: 20px;
+      color: #f4f5f7;
+    }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <div>Mines: <strong id="minesLeft">10</strong> · Time: <strong id="timer">0s</strong></div>
+    <div class="controls">
+      <button id="flagModeBtn">Flag Mode: Off</button>
+      <button data-diff="easy" class="active">9×9</button>
+      <button data-diff="med">12×12</button>
+      <button id="resetBtn">Reset</button>
+    </div>
+  </div>
+  <div id="grid" class="grid"></div>
+  <div id="status" class="status">Left-click to reveal, right-click to flag.</div>
+
+  <script>
+    const gridEl = document.getElementById('grid');
+    const minesLeftEl = document.getElementById('minesLeft');
+    const timerEl = document.getElementById('timer');
+    const statusEl = document.getElementById('status');
+    const flagModeBtn = document.getElementById('flagModeBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const diffBtns = document.querySelectorAll('[data-diff]');
+
+    const PRESETS = {
+      easy: { size: 9, mines: 10, cellPx: 36 },
+      med: { size: 12, mines: 22, cellPx: 30 }
+    };
+
+    let diff = 'easy';
+    let flagMode = false;
+    let board = [];
+    let firstClick = true;
+    let ended = false;
+    let elapsed = 0;
+    let timerId = null;
+
+    function init() {
+      clearInterval(timerId);
+      timerId = null;
+      elapsed = 0;
+      timerEl.textContent = '0s';
+      firstClick = true;
+      ended = false;
+      const cfg = PRESETS[diff];
+      minesLeftEl.textContent = String(cfg.mines);
+      statusEl.textContent = 'Left-click to reveal, right-click to flag.';
+
+      board = Array.from({ length: cfg.size }, () =>
+        Array.from({ length: cfg.size }, () => ({
+          mine: false,
+          open: false,
+          flag: false,
+          adj: 0
+        }))
+      );
+
+      gridEl.style.gridTemplateColumns = `repeat(${cfg.size}, ${cfg.cellPx}px)`;
+      render();
+    }
+
+    function placeMines(safeR, safeC) {
+      const { size, mines } = PRESETS[diff];
+      let placed = 0;
+      while (placed < mines) {
+        const r = Math.floor(Math.random() * size);
+        const c = Math.floor(Math.random() * size);
+        if (board[r][c].mine) continue;
+        if (Math.abs(r - safeR) <= 1 && Math.abs(c - safeC) <= 1) continue;
+        board[r][c].mine = true;
+        placed++;
+      }
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (board[r][c].mine) continue;
+          let count = 0;
+          for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+              const nr = r + dr;
+              const nc = c + dc;
+              if (nr >= 0 && nr < size && nc >= 0 && nc < size && board[nr][nc].mine) {
+                count++;
+              }
+            }
+          }
+          board[r][c].adj = count;
+        }
+      }
+    }
+
+    function reveal(r, c) {
+      const { size } = PRESETS[diff];
+      const cell = board[r][c];
+      if (cell.open || cell.flag || ended) return;
+
+      if (firstClick) {
+        firstClick = false;
+        placeMines(r, c);
+        timerId = setInterval(() => {
+          elapsed++;
+          timerEl.textContent = elapsed + 's';
+        }, 1000);
+      }
+
+      cell.open = true;
+      if (cell.mine) {
+        ended = true;
+        clearInterval(timerId);
+        for (let i = 0; i < size; i++) {
+          for (let j = 0; j < size; j++) {
+            if (board[i][j].mine) board[i][j].open = true;
+          }
+        }
+        statusEl.textContent = 'Boom — hit a mine. Press Reset to play again.';
+        render();
+        return;
+      }
+
+      if (cell.adj === 0) {
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            const nr = r + dr;
+            const nc = c + dc;
+            if (nr >= 0 && nr < size && nc >= 0 && nc < size) {
+              if (!board[nr][nc].open) reveal(nr, nc);
+            }
+          }
+        }
+      }
+
+      checkWin();
+      render();
+    }
+
+    function toggleFlag(r, c) {
+      const cell = board[r][c];
+      if (cell.open || ended) return;
+      cell.flag = !cell.flag;
+      const flags = board.flat().filter((x) => x.flag).length;
+      minesLeftEl.textContent = String(PRESETS[diff].mines - flags);
+      render();
+    }
+
+    function checkWin() {
+      const { size, mines } = PRESETS[diff];
+      const openCount = board.flat().filter((x) => x.open && !x.mine).length;
+      if (openCount === size * size - mines) {
+        ended = true;
+        clearInterval(timerId);
+        statusEl.textContent = 'Cleared in ' + elapsed + 's!';
+      }
+    }
+
+    function render() {
+      const { size, cellPx } = PRESETS[diff];
+      gridEl.innerHTML = '';
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const cell = board[r][c];
+          const btn = document.createElement('button');
+          btn.className = 'cell';
+          btn.style.width = cellPx + 'px';
+          btn.style.height = cellPx + 'px';
+
+          if (cell.open) {
+            btn.classList.add('open');
+            if (cell.mine) {
+              btn.classList.add('mine');
+              btn.textContent = '*';
+            } else if (cell.adj > 0) {
+              btn.textContent = String(cell.adj);
+              btn.classList.add('n' + cell.adj);
+            }
+          } else if (cell.flag) {
+            btn.classList.add('flag');
+            btn.textContent = 'F';
+          }
+
+          btn.addEventListener('click', () => {
+            if (flagMode) toggleFlag(r, c);
+            else reveal(r, c);
+          });
+          btn.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            toggleFlag(r, c);
+          });
+          gridEl.appendChild(btn);
+        }
+      }
+    }
+
+    flagModeBtn.addEventListener('click', () => {
+      flagMode = !flagMode;
+      flagModeBtn.textContent = 'Flag Mode: ' + (flagMode ? 'On' : 'Off');
+      flagModeBtn.classList.toggle('active', flagMode);
+    });
+
+    diffBtns.forEach((b) => {
+      b.addEventListener('click', () => {
+        diff = b.dataset.diff;
+        diffBtns.forEach((x) => x.classList.toggle('active', x === b));
+        init();
+      });
+    });
+
+    resetBtn.addEventListener('click', init);
+    init();
+  </script>
+</body>
+</html>

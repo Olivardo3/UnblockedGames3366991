@@ -1,0 +1,6 @@
+{
+  "name": "ShelfPlay",
+  "description": "Unblocked HTML5 games arcade storing and launching playable games as iframes from a JSON catalog.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

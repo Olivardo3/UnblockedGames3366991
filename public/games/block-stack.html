@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Block Stack</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0f1115;
+      color: #f4f5f7;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      gap: 20px;
+      padding: 12px;
+      user-select: none;
+    }
+    .board-wrap {
+      position: relative;
+      background: #171a21;
+      border: 1px solid #262c38;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    canvas#board { display: block; }
+    .side {
+      width: 150px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .panel {
+      background: #171a21;
+      border: 1px solid #262c38;
+      border-radius: 10px;
+      padding: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .label { font-size: 12px; color: #94a3b8; margin-bottom: 4px; }
+    .val { font-size: 20px; font-weight: 700; }
+    button {
+      background: #f97316;
+      color: #0f1115;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:hover { background: #fb923c; }
+    .keys { font-size: 12px; color: #64748b; line-height: 1.5; }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 17, 21, 0.88);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      text-align: center;
+      padding: 18px;
+    }
+    .overlay.hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="board-wrap">
+    <canvas id="board" width="260" height="520"></canvas>
+    <div id="overlay" class="overlay">
+      <h2 id="endTitle">Block Stack</h2>
+      <p id="endDesc" class="keys">Clear rows to level up.</p>
+      <button id="startBtn">Start Game</button>
+    </div>
+  </div>
+  <div class="side">
+    <div class="panel">
+      <div class="label">Next</div>
+      <canvas id="next" width="104" height="80"></canvas>
+    </div>
+    <div class="panel">
+      <div class="label">Score</div>
+      <div class="val" id="score">0</div>
+    </div>
+    <div class="panel">
+      <div class="label">Lines</div>
+      <div class="val" id="lines">0</div>
+    </div>
+    <div class="panel">
+      <div class="label">Level</div>
+      <div class="val" id="level">1</div>
+    </div>
+    <div class="keys">
+      Arrows: Move & Rotate<br />
+      Space: Hard Drop<br />
+      P: Pause
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('board');
+    const ctx = canvas.getContext('2d');
+    const nextCtx = document.getElementById('next').getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const linesEl = document.getElementById('lines');
+    const levelEl = document.getElementById('level');
+    const overlay = document.getElementById('overlay');
+    const endTitle = document.getElementById('endTitle');
+    const endDesc = document.getElementById('endDesc');
+    const startBtn = document.getElementById('startBtn');
+
+    const COLS = 10, ROWS = 20, SIZE = 26;
+    const COLORS = [
+      null,
+      '#38bdf8', // I
+      '#f59e0b', // O
+      '#a855f7', // T
+      '#10b981', // S
+      '#ef4444', // Z
+      '#3b82f6', // J
+      '#f97316'  // L
+    ];
+    const SHAPES = [
+      null,
+      [[1,1,1,1]],
+      [[2,2],[2,2]],
+      [[0,3,0],[3,3,3]],
+      [[0,4,4],[4,4,0]],
+      [[5,5,0],[0,5,5]],
+      [[6,0,0],[6,6,6]],
+      [[0,0,7],[7,7,7]]
+    ];
+
+    let arena = [];
+    let piece = null;
+    let nextType = 1;
+    let score = 0, lines = 0, level = 1;
+    let state = 'MENU';
+    let dropCounter = 0;
+    let lastTime = 0;
+
+    function createArena() {
+      return Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+    }
+
+    function randomType() {
+      return Math.floor(Math.random() * 7) + 1;
+    }
+
+    function spawnPiece() {
+      const t = nextType;
+      nextType = randomType();
+      const matrix = SHAPES[t].map((r) => [...r]);
+      piece = {
+        matrix,
+        x: Math.floor((COLS - matrix[0].length) / 2),
+        y: 0
+      };
+      drawNext();
+      if (collide(arena, piece)) {
+        state = 'GAME_OVER';
+        endTitle.textContent = 'Game Over';
+        endDesc.textContent = 'Score: ' + score + ' · Lines: ' + lines;
+        startBtn.textContent = 'Play Again';
+        overlay.classList.remove('hidden');
+      }
+    }
+
+    function collide(grid, p) {
+      for (let y = 0; y < p.matrix.length; y++) {
+        for (let x = 0; x < p.matrix[y].length; x++) {
+          if (p.matrix[y][x] !== 0) {
+            const ny = y + p.y;
+            const nx = x + p.x;
+            if (nx < 0 || nx >= COLS || ny >= ROWS || (ny >= 0 && grid[ny][nx] !== 0)) {
+              return true;
+            }
+          }
+        }
+      }
+      return false;
+    }
+
+    function merge() {
+      piece.matrix.forEach((row, y) => {
+        row.forEach((val, x) => {
+          if (val !== 0 && y + piece.y >= 0) {
+            arena[y + piece.y][x + piece.x] = val;
+          }
+        });
+      });
+    }
+
+    function clearLines() {
+      let cleared = 0;
+      outer: for (let y = ROWS - 1; y >= 0; y--) {
+        for (let x = 0; x < COLS; x++) {
+          if (arena[y][x] === 0) continue outer;
+        }
+        arena.splice(y, 1);
+        arena.unshift(Array(COLS).fill(0));
+        cleared++;
+        y++;
+      }
+      if (cleared > 0) {
+        const pts = [0, 100, 300, 500, 800][cleared] || 800;
+        score += pts * level;
+        lines += cleared;
+        level = Math.floor(lines / 10) + 1;
+        scoreEl.textContent = String(score);
+        linesEl.textContent = String(lines);
+        levelEl.textContent = String(level);
+      }
+    }
+
+    function rotateMatrix(m) {
+      return m[0].map((_, i) => m.map((row) => row[i]).reverse());
+    }
+
+    function rotatePiece() {
+      const old = piece.matrix;
+      piece.matrix = rotateMatrix(old);
+      const kicks = [0, -1, 1, -2, 2];
+      for (const k of kicks) {
+        piece.x += k;
+        if (!collide(arena, piece)) return;
+        piece.x -= k;
+      }
+      piece.matrix = old;
+    }
+
+    function drop() {
+      piece.y++;
+      if (collide(arena, piece)) {
+        piece.y--;
+        merge();
+        clearLines();
+        spawnPiece();
+      }
+      dropCounter = 0;
+    }
+
+    function hardDrop() {
+      while (!collide(arena, piece)) {
+        piece.y++;
+      }
+      piece.y--;
+      score += 12;
+      scoreEl.textContent = String(score);
+      merge();
+      clearLines();
+      spawnPiece();
+      dropCounter = 0;
+    }
+
+    function drawBlock(context, x, y, val, size, alpha = 1) {
+      context.globalAlpha = alpha;
+      context.fillStyle = COLORS[val];
+      context.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
+      context.globalAlpha = 1;
+    }
+
+    function drawNext() {
+      nextCtx.fillStyle = '#171a21';
+      nextCtx.fillRect(0, 0, 104, 80);
+      const m = SHAPES[nextType];
+      const s = 20;
+      const ox = (104 - m[0].length * s) / 2;
+      const oy = (80 - m.length * s) / 2;
+      m.forEach((row, y) => {
+        row.forEach((val, x) => {
+          if (val) {
+            nextCtx.fillStyle = COLORS[val];
+            nextCtx.fillRect(ox + x * s + 1, oy + y * s + 1, s - 2, s - 2);
+          }
+        });
+      });
+    }
+
+    function draw() {
+      ctx.fillStyle = '#171a21';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = '#1f242f';
+      for (let x = 1; x < COLS; x++) {
+        ctx.beginPath(); ctx.moveTo(x * SIZE, 0); ctx.lineTo(x * SIZE, canvas.height); ctx.stroke();
+      }
+      for (let y = 1; y < ROWS; y++) {
+        ctx.beginPath(); ctx.moveTo(0, y * SIZE); ctx.lineTo(canvas.width, y * SIZE); ctx.stroke();
+      }
+
+      arena.forEach((row, y) => {
+        row.forEach((val, x) => {
+          if (val) drawBlock(ctx, x, y, val, SIZE);
+        });
+      });
+
+      if (piece) {
+        // Ghost
+        let gy = piece.y;
+        while (!collide(arena, { ...piece, y: gy + 1 })) gy++;
+        piece.matrix.forEach((row, y) => {
+          row.forEach((val, x) => {
+            if (val) drawBlock(ctx, x + piece.x, y + gy, val, SIZE, 0.2);
+          });
+        });
+        // Active
+        piece.matrix.forEach((row, y) => {
+          row.forEach((val, x) => {
+            if (val) drawBlock(ctx, x + piece.x, y + piece.y, val, SIZE);
+          });
+        });
+      }
+    }
+
+    function update(time = 0) {
+      const dt = time - lastTime;
+      lastTime = time;
+      if (state === 'PLAYING') {
+        dropCounter += dt;
+        const interval = Math.max(120, 720 - (level - 1) * 55);
+        if (dropCounter > interval) drop();
+      }
+      draw();
+      requestAnimationFrame(update);
+    }
+
+    function startGame() {
+      arena = createArena();
+      score = 0; lines = 0; level = 1;
+      scoreEl.textContent = '0';
+      linesEl.textContent = '0';
+      levelEl.textContent = '1';
+      nextType = randomType();
+      spawnPiece();
+      state = 'PLAYING';
+      overlay.classList.add('hidden');
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
+        e.preventDefault();
+      }
+      if (e.key.toLowerCase() === 'p' && (state === 'PLAYING' || state === 'PAUSED')) {
+        state = state === 'PLAYING' ? 'PAUSED' : 'PLAYING';
+        return;
+      }
+      if (state !== 'PLAYING') return;
+      if (e.key === 'ArrowLeft') {
+        piece.x--;
+        if (collide(arena, piece)) piece.x++;
+      } else if (e.key === 'ArrowRight') {
+        piece.x++;
+        if (collide(arena, piece)) piece.x--;
+      } else if (e.key === 'ArrowDown') {
+        drop();
+      } else if (e.key === 'ArrowUp') {
+        rotatePiece();
+      } else if (e.key === ' ') {
+        hardDrop();
+      }
+    });
+
+    startBtn.addEventListener('click', startGame);
+    arena = createArena();
+    requestAnimationFrame(update);
+  </script>
+</body>
+</html>

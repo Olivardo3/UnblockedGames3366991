@@ -1,0 +1,84 @@
+{
+  "games": [
+    {
+      "id": "grid-snake",
+      "title": "Grid Snake",
+      "category": "Arcade",
+      "controls": "Arrow Keys or WASD",
+      "description": "Guide the segmented snake across the grid, collect amber fruit for speed combos, and toggle wall wrap anytime.",
+      "thumbnail": "/src/assets/images/cover_grid_snake_1796953355504.jpg",
+      "featured": true,
+      "iframe": "<iframe src=\"/games/snake.html\" title=\"Grid Snake\" allowfullscreen loading=\"lazy\"></iframe>"
+    },
+    {
+      "id": "brick-breaker",
+      "title": "Brick Breaker",
+      "category": "Arcade",
+      "controls": "Mouse or Left / Right",
+      "description": "Deflect the energy orb off your paddle to shatter layered brick formations across escalating levels.",
+      "thumbnail": "/src/assets/images/cover_brick_breaker_1796953356025.jpg",
+      "featured": false,
+      "iframe": "<iframe src=\"/games/breakout.html\" title=\"Brick Breaker\" allowfullscreen loading=\"lazy\"></iframe>"
+    },
+    {
+      "id": "2048-slide",
+      "title": "2048 Slide",
+      "category": "Puzzle",
+      "controls": "Arrow Keys or Swipe",
+      "description": "Slide and merge matching numbered tiles across a 4x4 board with single-step undo and saved personal bests.",
+      "thumbnail": "/src/assets/images/cover_2048_slide_1796953356630.jpg",
+      "featured": false,
+      "iframe": "<iframe src=\"/games/2048.html\" title=\"2048 Slide\" allowfullscreen loading=\"lazy\"></iframe>"
+    },
+    {
+      "id": "minesweeper",
+      "title": "Minesweeper",
+      "category": "Puzzle",
+      "controls": "Click to Reveal · Right-Click Flag",
+      "description": "Clear the grid using adjacent mine counts without triggering hidden mines. Switch between 9x9 and 12x12 boards.",
+      "thumbnail": "/src/assets/images/cover_minesweeper_1796953357308.jpg",
+      "featured": false,
+      "iframe": "<iframe src=\"/games/minesweeper.html\" title=\"Minesweeper\" allowfullscreen loading=\"lazy\"></iframe>"
+    },
+    {
+      "id": "paddle-pong",
+      "title": "Paddle Pong",
+      "category": "Classic",
+      "controls": "Mouse or W/S & Arrows",
+      "description": "Fast rally table tennis against an adaptive CPU or a friend in local two-player mode. First to 7 points wins.",
+      "thumbnail": "/src/assets/images/cover_paddle_pong_1796953356030.jpg",
+      "featured": false,
+      "iframe": "<iframe src=\"/games/pong.html\" title=\"Paddle Pong\" allowfullscreen loading=\"lazy\"></iframe>"
+    },
+    {
+      "id": "sky-hopper",
+      "title": "Sky Hopper",
+      "category": "Action",
+      "controls": "Space, Click, or Tap",
+      "description": "Thread a geometric swift through narrow tower gaps with responsive tap-to-glide gravity physics.",
+      "thumbnail": "/src/assets/images/cover_sky_hopper_1796953357817.jpg",
+      "featured": false,
+      "iframe": "<iframe src=\"/games/sky-hopper.html\" title=\"Sky Hopper\" allowfullscreen loading=\"lazy\"></iframe>"
+    },
+    {
+      "id": "block-stack",
+      "title": "Block Stack",
+      "category": "Classic",
+      "controls": "Arrows · Space Drop · P Pause",
+      "description": "Rotate and stack falling tetrominoes with a landing ghost preview, next-piece display, and level speed-ups.",
+      "thumbnail": "",
+      "featured": false,
+      "iframe": "<iframe src=\"/games/block-stack.html\" title=\"Block Stack\" allowfullscreen loading=\"lazy\"></iframe>"
+    },
+    {
+      "id": "asteroids-drift",
+      "title": "Asteroids Drift",
+      "category": "Action",
+      "controls": "Arrows Thrust & Turn · Space Fire",
+      "description": "Pilot an inertia-driven vector craft through splitting asteroid fields across endless waves.",
+      "thumbnail": "",
+      "featured": false,
+      "iframe": "<iframe src=\"/games/asteroids-drift.html\" title=\"Asteroids Drift\" allowfullscreen loading=\"lazy\"></iframe>"
+    }
+  ]
+}
